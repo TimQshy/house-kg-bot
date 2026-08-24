@@ -1,0 +1,43 @@
+name: check-listings
+
+on:
+  # Вразнобой, а не в :00 — в начале часа очередь у GitHub самая длинная
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  # Кнопка «запустить сейчас» во вкладке Actions
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      # Достаём базу «что уже отправляли» с прошлого запуска.
+      # Каждый запуск кладёт новую копию под своим ключом,
+      # restore-keys подтягивает самую свежую по префиксу.
+      - uses: actions/cache/restore@v4
+        with:
+          path: seen.db
+          key: seen-db-${{ github.run_id }}
+          restore-keys: seen-db-
+
+      - run: python main.py --once
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+
+      # Сохраняем базу обратно даже если скрипт упал —
+      # иначе после падения бот заново разошлёт всё подряд
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: seen.db
+          key: seen-db-${{ github.run_id }}
