@@ -9,10 +9,19 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install requests
+      - run: pip install requests curl_cffi
       - run: |
           python - <<'PY'
           import requests
+          from curl_cffi import requests as cffi
+          for imp in ["chrome124","chrome131","safari17_0"]:
+              try:
+                  r=cffi.get("https://lalafo.kg/api/search/v3/feed/search?category_id=2046&expand=url&per-page=5&page=1",
+                             headers={"accept":"application/json","country-id":"12","language":"ru_RU","device":"pc"},
+                             impersonate=imp, timeout=30)
+                  print(f"cffi[{imp}]: HTTP {r.status_code} len={len(r.text)} items={'\"items\":[{\"id\"' in r.text}")
+              except Exception as e:
+                  print(f"cffi[{imp}]: EXC {type(e).__name__} {e}")
           UA=("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
               "(KHTML, like Gecko) Chrome/126.0 Safari/537.36")
           s=requests.Session(); s.headers["User-Agent"]=UA
