@@ -17,6 +17,9 @@ from .models import Listing
 
 API = "https://lalafo.kg/api/search/v3/feed/search"
 BASE = "https://lalafo.kg"
+# Страница, которую «открывает браузер» перед запросом к API.
+# Нужна, чтобы получить cookie и выглядеть как настоящий посетитель.
+WARMUP_URL = BASE + "/bishkek/kvartiry/prodazha-kvartir"
 SOURCE = "lalafo"
 CATEGORY_SALE_APARTMENTS = 2046  # "Продажа квартир"
 
@@ -76,15 +79,44 @@ def _parse_item(item: dict) -> Listing:
     )
 
 
-def fetch(limit: int = config.LALAFO_LIMIT) -> list[Listing]:
-    """Забирает свежие объявления о продаже квартир."""
-    headers = {
+def _make_session() -> requests.Session:
+    """Готовит сессию: браузерные заголовки + cookie с обычной страницы.
+
+    Без этого lalafo отвечает 403, если запрос идёт не с домашнего IP,
+    а из дата-центра (например, с серверов GitHub Actions).
+    """
+    session = requests.Session()
+    session.headers.update({
         "User-Agent": config.USER_AGENT,
-        "accept": "application/json",
+        "accept": "application/json, text/plain, */*",
+        "accept-language": "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7",
+        "origin": BASE,
+        "referer": WARMUP_URL,
         "country-id": "12",
         "language": "ru_RU",
         "device": "pc",
-    }
+        "experiment": "novalue",
+        "sec-fetch-dest": "empty",
+        "sec-fetch-mode": "cors",
+        "sec-fetch-site": "same-origin",
+    })
+    try:
+        session.get(
+            WARMUP_URL,
+            headers={"accept": "text/html,application/xhtml+xml,*/*;q=0.8",
+                     "sec-fetch-dest": "document",
+                     "sec-fetch-mode": "navigate",
+                     "sec-fetch-site": "none"},
+            timeout=30,
+        )
+    except requests.RequestException as e:
+        print(f"[lalafo] прогрев не удался, пробуем без него: {e}")
+    return session
+
+
+def fetch(limit: int = config.LALAFO_LIMIT) -> list[Listing]:
+    """Забирает свежие объявления о продаже квартир."""
+    session = _make_session()
     params = {
         "category_id": CATEGORY_SALE_APARTMENTS,
         "expand": "url",
@@ -96,7 +128,7 @@ def fetch(limit: int = config.LALAFO_LIMIT) -> list[Listing]:
     results: list[Listing] = []
     while len(results) < limit:
         try:
-            resp = requests.get(API, params=params, headers=headers, timeout=30)
+            resp = session.get(API, params=params, timeout=30)
             resp.raise_for_status()
             data = resp.json()
         except (requests.RequestException, ValueError) as e:
