@@ -38,9 +38,21 @@ class Storage:
         )
         self.conn.commit()
 
-    def count(self) -> int:
-        return self.conn.execute("SELECT COUNT(*) FROM seen").fetchone()[0]
+    def count(self, source: str | None = None) -> int:
+        """Сколько объявлений в базе. С source — только с этого сайта."""
+        if source is None:
+            row = self.conn.execute("SELECT COUNT(*) FROM seen").fetchone()
+        else:
+            row = self.conn.execute(
+                "SELECT COUNT(*) FROM seen WHERE key LIKE ?", (source + ":%",)
+            ).fetchone()
+        return row[0]
 
-    def is_empty(self) -> bool:
-        """Первый ли это запуск. Если да — не спамим всей выдачей сразу."""
-        return self.count() == 0
+    def is_first_run(self, source: str) -> bool:
+        """Первый ли это запуск для конкретного сайта.
+
+        Считаем по каждому сайту отдельно: house.kg крутится на GitHub,
+        lalafo — на Mac, и добавиться второй сайт может позже первого.
+        Если бы проверяли базу целиком, второй сайт при подключении
+        вывалил бы всю свою выдачу разом."""
+        return self.count(source) == 0

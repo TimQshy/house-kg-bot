@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>kg.housebot.lalafo</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Users/tima/Desktop/pet/LEARNING/.venv/bin/python</string>
+        <string>main.py</string>
+        <string>--once</string>
+        <string>--source</string>
+        <string>lalafo</string>
+    </array>
+
+    <key>WorkingDirectory</key>
+    <string>/Users/tima/Desktop/pet/LEARNING</string>
+
+    <!-- Раз в 15 минут. Если Mac спал — запустится сразу после пробуждения -->
+    <key>StartInterval</key>
+    <integer>900</integer>
+
+    <key>RunAtLoad</key>
+    <true/>
+
+    <key>StandardOutPath</key>
+    <string>/Users/tima/Desktop/pet/LEARNING/bot.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/tima/Desktop/pet/LEARNING/bot.log</string>
+</dict>
+</plist>

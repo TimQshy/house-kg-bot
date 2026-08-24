@@ -1,4 +1,4 @@
-name: check-listings
+name: check-house-kg
 
 on:
   # Вразнобой, а не в :00 — в начале часа очередь у GitHub самая длинная
@@ -29,7 +29,9 @@ jobs:
           key: seen-db-${{ github.run_id }}
           restore-keys: seen-db-
 
-      - run: python main.py --once
+      # Только house.kg: lalafo закрыт Cloudflare для IP дата-центров,
+      # его половину крутит домашняя машина (см. launchd/ в README)
+      - run: python main.py --once --source house
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
