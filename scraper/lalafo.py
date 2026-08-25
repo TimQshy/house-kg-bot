@@ -15,11 +15,15 @@ import requests
 from . import config
 from .models import Listing
 
-API = "https://lalafo.kg/api/search/v3/feed/search"
 BASE = "https://lalafo.kg"
+# Куда реально уходят запросы: на сам сайт или на наш Cloudflare Worker.
+# BASE при этом остаётся настоящим — ссылки в объявлениях должны вести
+# на lalafo, а не на адрес воркера.
+ORIGIN = config.LALAFO_PROXY_BASE or BASE
+API = ORIGIN + "/api/search/v3/feed/search"
 # Страница, которую «открывает браузер» перед запросом к API.
 # Нужна, чтобы получить cookie и выглядеть как настоящий посетитель.
-WARMUP_URL = BASE + "/bishkek/kvartiry/prodazha-kvartir"
+WARMUP_URL = ORIGIN + "/bishkek/kvartiry/prodazha-kvartir"
 SOURCE = "lalafo"
 CATEGORY_SALE_APARTMENTS = 2046  # "Продажа квартир"
 
@@ -66,6 +70,11 @@ def _parse_item(item: dict) -> Listing:
             address = f"{address}, {p.get('value')}"
             break
 
+    # Имя продавца лежит прямо в фиде — доп. запрос на объявление не нужен.
+    # У агентств тут обычно название компании, а не человека.
+    user = item.get("user") or {}
+    seller = user.get("company_name") or user.get("username") or ""
+
     return Listing(
         source=SOURCE,
         ad_id=str(item.get("id")),
@@ -76,6 +85,7 @@ def _parse_item(item: dict) -> Listing:
         address=address,
         rooms=rooms,
         area=area,
+        seller=seller,
     )
 
 
@@ -86,12 +96,14 @@ def _make_session() -> requests.Session:
     а из дата-центра (например, с серверов GitHub Actions).
     """
     session = requests.Session()
+    if config.LALAFO_PROXY_KEY:
+        session.headers["x-proxy-key"] = config.LALAFO_PROXY_KEY
     session.headers.update({
         "User-Agent": config.USER_AGENT,
         "accept": "application/json, text/plain, */*",
         "accept-language": "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7",
         "origin": BASE,
-        "referer": WARMUP_URL,
+        "referer": BASE + "/bishkek/kvartiry/prodazha-kvartir",
         "country-id": "12",
         "language": "ru_RU",
         "device": "pc",

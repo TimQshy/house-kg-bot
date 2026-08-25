@@ -29,12 +29,16 @@ jobs:
           key: seen-db-${{ github.run_id }}
           restore-keys: seen-db-
 
-      # Только house.kg: lalafo закрыт Cloudflare для IP дата-центров,
-      # его половину крутит домашняя машина (см. launchd/ в README)
+      # Пока только house.kg: lalafo закрыт Cloudflare для IP дата-центров,
+      # его половину крутит домашняя машина (см. launchd/ в README).
+      # Когда воркер-прокси проверен (worker/README.md) — меняем
+      # "--source house" на "--source all" и глушим launchd на маке.
       - run: python main.py --once --source house
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          LALAFO_PROXY_BASE: ${{ secrets.LALAFO_PROXY_BASE }}
+          LALAFO_PROXY_KEY: ${{ secrets.LALAFO_PROXY_KEY }}
 
       # Сохраняем базу обратно даже если скрипт упал —
       # иначе после падения бот заново разошлёт всё подряд

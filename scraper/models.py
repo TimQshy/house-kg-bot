@@ -20,6 +20,7 @@ class Listing:
     address: str         # район / адрес
     rooms: int | None    # количество комнат
     area: float | None   # площадь в м²
+    seller: str = ""     # имя продавца / название агентства, если сайт его отдаёт
 
     @property
     def key(self) -> str:

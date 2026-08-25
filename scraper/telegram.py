@@ -25,21 +25,21 @@ def format_listing(listing) -> str:
         f"🏠 <b>{_escape(listing.title)}</b>",
         f"💵 {_escape(price)}",
         f"📍 {_escape(listing.address)}",
+    ]
+    if listing.seller:
+        lines.append(f"👤 {_escape(listing.seller)}")
+    lines += [
         f"🔗 {listing.url}",
         f"<i>{listing.source}</i>",
     ]
     return "\n".join(lines)
 
 
-def send(text: str) -> bool:
-    """Отправляет одно сообщение. True, если Telegram принял."""
-    if not config.TELEGRAM_TOKEN or not config.TELEGRAM_CHAT_ID:
-        print("[telegram] нет TELEGRAM_TOKEN / TELEGRAM_CHAT_ID в .env")
-        return False
-
+def _send_to(chat_id: str, text: str) -> bool:
+    """Отправляет сообщение одному адресату."""
     url = API.format(token=config.TELEGRAM_TOKEN, method="sendMessage")
     payload = {
-        "chat_id": config.TELEGRAM_CHAT_ID,
+        "chat_id": chat_id,
         "text": text,
         "parse_mode": "HTML",
         "disable_web_page_preview": False,
@@ -47,9 +47,25 @@ def send(text: str) -> bool:
     try:
         resp = requests.post(url, json=payload, timeout=20)
         if resp.status_code != 200:
-            print(f"[telegram] ошибка {resp.status_code}: {resp.text[:200]}")
+            print(f"[telegram] {chat_id}: ошибка {resp.status_code}: {resp.text[:200]}")
             return False
         return True
     except requests.RequestException as e:
-        print(f"[telegram] не отправилось: {e}")
+        print(f"[telegram] {chat_id}: не отправилось: {e}")
         return False
+
+
+def send(text: str) -> bool:
+    """Шлёт сообщение всем chat_id из настроек.
+
+    True, если приняли хотя бы у одного. Иначе объявление не попадёт
+    в базу и уйдёт снова на следующем проходе — а если один из адресатов
+    сломан навсегда (не нажал /start у бота), остальные получали бы
+    одно и то же по кругу.
+    """
+    if not config.TELEGRAM_TOKEN or not config.TELEGRAM_CHAT_IDS:
+        print("[telegram] нет TELEGRAM_TOKEN / TELEGRAM_CHAT_ID в .env")
+        return False
+
+    results = [_send_to(chat_id, text) for chat_id in config.TELEGRAM_CHAT_IDS]
+    return any(results)
