@@ -78,7 +78,11 @@ def fetch(pages: int = config.HOUSE_PAGES) -> list[Listing]:
     results: list[Listing] = []
     for page in range(1, pages + 1):
         try:
-            resp = session.get(SEARCH_URL, params={"page": page}, timeout=30)
+            # is_owner=1 — родной фильтр сайта "от собственника". Режет
+            # риелторов прямо в выдаче, без захода в каждую карточку.
+            resp = session.get(
+                SEARCH_URL, params={"page": page, "is_owner": 1}, timeout=30
+            )
             resp.raise_for_status()
         except requests.RequestException as e:
             print(f"[house.kg] страница {page} не скачалась: {e}")
